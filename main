@@ -1,0 +1,93 @@
+import os
+import xml.etree.ElementTree as ET
+import pandas as pd
+import tkinter as tk
+from tkinter import filedialog, messagebox
+
+
+def parse_xml_to_dict(xml_file):
+    """Convert a single XML file into a flat dictionary."""
+    tree = ET.parse(xml_file)
+    root = tree.getroot()
+
+    data = {}
+
+    def extract(element, prefix=""):
+        for child in element:
+            tag = f"{prefix}{child.tag}"
+            if len(child):  # nested children
+                extract(child, prefix=f"{tag}_")
+            else:
+                data[tag] = child.text
+
+    extract(root)
+    return data
+
+
+def convert_xml_to_excel(xml_folder, output_excel):
+    """Read all XML files in a folder and save them into one Excel workbook."""
+    all_rows = []
+
+    for filename in os.listdir(xml_folder):
+        if filename.endswith(".xml"):
+            xml_path = os.path.join(xml_folder, filename)
+            row = parse_xml_to_dict(xml_path)
+            row["source_file"] = filename
+            all_rows.append(row)
+
+    df = pd.DataFrame(all_rows)
+    df.to_excel(output_excel, index=False)
+
+
+# ---------------- GUI ---------------- #
+
+def select_folder():
+    folder = filedialog.askdirectory()
+    if folder:
+        folder_path.set(folder)
+
+
+def select_output_file():
+    file = filedialog.asksaveasfilename(
+        defaultextension=".xlsx",
+        filetypes=[("Excel files", "*.xlsx")]
+    )
+    if file:
+        output_path.set(file)
+
+
+def run_conversion():
+    xml_folder = folder_path.get()
+    output_excel = output_path.get()
+
+    if not xml_folder or not output_excel:
+        messagebox.showerror("Error", "Please select both input folder and output file.")
+        return
+
+    try:
+        convert_xml_to_excel(xml_folder, output_excel)
+        messagebox.showinfo("Success", f"Excel file created:\n{output_excel}")
+    except Exception as e:
+        messagebox.showerror("Error", f"An error occurred:\n{e}")
+
+
+# Main GUI window
+root = tk.Tk()
+root.title("XML to Excel Converter")
+
+folder_path = tk.StringVar()
+output_path = tk.StringVar()
+
+# Labels and buttons
+tk.Label(root, text="Select XML Folder:").grid(row=0, column=0, sticky="w")
+tk.Entry(root, textvariable=folder_path, width=50).grid(row=0, column=1)
+tk.Button(root, text="Browse", command=select_folder).grid(row=0, column=2)
+
+tk.Label(root, text="Save Excel File As:").grid(row=1, column=0, sticky="w")
+tk.Entry(root, textvariable=output_path, width=50).grid(row=1, column=1)
+tk.Button(root, text="Browse", command=select_output_file).grid(row=1, column=2)
+
+tk.Button(root, text="Convert XML → Excel", command=run_conversion,
+          bg="#4CAF50", fg="white", width=20).grid(row=2, column=1, pady=20)
+
+root.mainloop()
